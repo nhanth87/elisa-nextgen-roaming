@@ -4,6 +4,9 @@ import com.microjainslee.cluster.ClusterManager;
 import com.microjainslee.core.MicroSleeConfiguration;
 import com.microjainslee.core.MicroSleeContainer;
 
+import et.elisa.fabric.ElisaFabric;
+import et.elisa.fabric.FabricRole;
+
 import io.quarkus.runtime.StartupEvent;
 
 import jakarta.annotation.PreDestroy;
@@ -44,10 +47,16 @@ public class StpClusterBootstrap {
     Optional<String> clusterInitialHostsProp;
 
     private volatile ClusterManager cluster;
+    private volatile ElisaFabric fabric;
 
     /** Live fabric handle for RA seam wiring ({@code Ss7ApplyService}). Null after shutdown. */
     public ClusterManager clusterManager() {
         return cluster;
+    }
+
+    /** IR.88 fabric view for the STP role (gtt-public / leases owner). */
+    public ElisaFabric fabric() {
+        return fabric;
     }
 
     void onStart(@Observes @Priority(20) StartupEvent ev) {
@@ -60,8 +69,9 @@ public class StpClusterBootstrap {
         manager.start();
         container.bindCluster(manager);
         cluster = manager;
+        fabric = new ElisaFabric(manager, FabricRole.STP);
         LOG.info("STP cluster fabric on Infinispan: node={} clusterMode={} "
-                + "(leases/admin/metrics only — no per-message state, DESIGN §9.5)",
+                        + "(leases/admin/metrics only — no per-message state, DESIGN §9.5)",
                 manager.getNodeId(), manager.isClusterMode());
     }
 
@@ -71,6 +81,7 @@ public class StpClusterBootstrap {
         if (cm != null) {
             cm.stop();
             cluster = null;
+            fabric = null;
         }
     }
 }
